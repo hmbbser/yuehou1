@@ -730,7 +730,7 @@ export default function HomePage() {
     <Shell>
       {showAutoCopyToast ? <div className="toast-notice">链接已经自动复制</div> : null}
       {showQrCode && resultUrl ? <LinkQrCode onClose={() => setShowQrCode(false)} url={resultUrl} /> : null}
-      <section className="hero">
+      {!resultUrl ? <section className="hero">
         <div className="hero-icon">
           <LogoMark large />
           <span className="verified-badge">
@@ -740,7 +740,7 @@ export default function HomePage() {
           </span>
         </div>
         <h1>{siteName}</h1>
-      </section>
+      </section> : null}
 
       <form
         className={resultUrl ? "oauth-panel create-panel create-panel--result" : "oauth-panel create-panel"}
@@ -748,18 +748,25 @@ export default function HomePage() {
       >
         {resultUrl ? (
           <div className="created-state">
-            <div className="created-badge">已生成</div>
-            <h2>{siteName}链接</h2>
-            <div className="result-box result-box--large result-box--share">
-              <button aria-label="显示链接二维码" className="icon-button qr-button" onClick={() => setShowQrCode(true)} title="显示二维码" type="button">
-                <QrCodeIcon />
-              </button>
-              <code>{resultUrl}</code>
-              <button className="icon-button" onClick={copyResult} type="button">
-                {copied ? "已复制" : "复制"}
-              </button>
+            <div aria-hidden="true" className="created-check">
+              <svg fill="none" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></svg>
             </div>
-            <p aria-live="polite" className="media-summary">{copied ? "链接已复制，可以直接分享" : "链接已生成，点击右侧复制"}</p>
+            <div className="created-heading">
+              <h2>链接准备好了</h2>
+              <p>{photos.length + videos.length > 0 ? `${photos.length + videos.length} 个文件 · ${formatFileSize(photos.reduce((total, photo) => total + photo.size, 0) + videos.reduce((total, video) => total + video.size, 0))}，` : ""}现在就分享给对方吧。</p>
+            </div>
+            <div className="result-box result-box--share">
+              <input aria-label="生成的分享链接" className="result-link" onFocus={(event) => event.currentTarget.select()} readOnly title={resultUrl} type="text" value={resultUrl} />
+              <div className="result-actions">
+                <button aria-label="显示链接二维码" className="share-button qr-button" onClick={() => setShowQrCode(true)} title="显示二维码" type="button">
+                  <QrCodeIcon />
+                </button>
+                <button className="share-button share-copy" onClick={copyResult} type="button">
+                  <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><rect height="14" rx="2" stroke="currentColor" strokeWidth="1.8" width="11" x="9" y="7" /><path d="M6 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></svg>
+                  <span aria-live="polite">{copied ? "已复制" : "复制"}</span>
+                </button>
+              </div>
+            </div>
             {status ? <p className="status-text" role="status">{status}</p> : null}
             <button className="btn-pill btn-pill-primary" onClick={resetCreateForm} type="button">
               创建新{siteName}
