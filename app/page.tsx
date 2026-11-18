@@ -2,6 +2,7 @@
 
 import { ClipboardEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { MediaList } from "@/components/MediaList";
+import { LinkQrCode, QrCodeIcon } from "@/components/LinkQrCode";
 import { LogoMark } from "@/components/LogoMark";
 import { readSettings, settingsChangeEvent } from "@/components/SettingsPanel";
 import { Shell } from "@/components/Shell";
@@ -251,6 +252,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showAutoCopyToast, setShowAutoCopyToast] = useState(false);
+  const [showQrCode, setShowQrCode] = useState(false);
   const [dailyQuote, setDailyQuote] = useState("");
   const [photos, setPhotos] = useState<SecretImage[]>([]);
   const [videos, setVideos] = useState<SecretVideo[]>([]);
@@ -700,9 +702,14 @@ export default function HomePage() {
   async function copyResult() {
     if (!resultUrl) return;
 
-    await navigator.clipboard.writeText(resultUrl);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(resultUrl);
+      setCopied(true);
+      setStatus("");
+    } catch {
+      setCopied(false);
+      setStatus("复制失败，请长按或选中链接手动复制。");
+    }
   }
 
   function resetCreateForm() {
@@ -715,12 +722,14 @@ export default function HomePage() {
     setCopied(false);
     setUploadProgress(null);
     setShowAutoCopyToast(false);
+    setShowQrCode(false);
     window.requestAnimationFrame(() => secretRef.current?.focus({ preventScroll: true }));
   }
 
   return (
     <Shell>
       {showAutoCopyToast ? <div className="toast-notice">链接已经自动复制</div> : null}
+      {showQrCode && resultUrl ? <LinkQrCode onClose={() => setShowQrCode(false)} url={resultUrl} /> : null}
       <section className="hero">
         <div className="hero-icon">
           <LogoMark large />
@@ -741,12 +750,17 @@ export default function HomePage() {
           <div className="created-state">
             <div className="created-badge">已生成</div>
             <h2>{siteName}链接</h2>
-            <div className="result-box result-box--large">
+            <div className="result-box result-box--large result-box--share">
+              <button aria-label="显示链接二维码" className="icon-button qr-button" onClick={() => setShowQrCode(true)} title="显示二维码" type="button">
+                <QrCodeIcon />
+              </button>
               <code>{resultUrl}</code>
               <button className="icon-button" onClick={copyResult} type="button">
                 {copied ? "已复制" : "复制"}
               </button>
             </div>
+            <p aria-live="polite" className="media-summary">{copied ? "链接已复制，可以直接分享" : "链接已生成，点击右侧复制"}</p>
+            {status ? <p className="status-text" role="status">{status}</p> : null}
             <button className="btn-pill btn-pill-primary" onClick={resetCreateForm} type="button">
               创建新{siteName}
             </button>

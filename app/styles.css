@@ -1217,7 +1217,9 @@ textarea {
 .media-collection { display: grid; gap: 8px; min-width: 0; }
 .media-summary, .storage-hint { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.6; }
 .storage-hint--warning { color: #d97706; }
-.photo-list--scroll { max-height: min(40dvh, 350px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.media-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 6px; }
+.media-pagination span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.media-pagination button:disabled { opacity: 0.35; cursor: default; transform: none; }
 .media-file-name { min-width: 0; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; }
 .media-file-name strong, .media-file-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .media-file-name strong { color: var(--text); font-size: 13px; }
@@ -1261,36 +1263,90 @@ textarea {
   background: #000000;
 }
 
-.image-lightbox {
+.modal {
   position: fixed;
   inset: 0;
-  z-index: 120;
-  display: grid;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 20px;
+}
+
+.modal[open] {
+  display: grid;
   place-items: center;
-  overflow: hidden;
-  background: rgba(0, 0, 0, 0.82);
-  cursor: zoom-out;
-  padding: 18px;
+  overflow: auto;
+}
+
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.modal--media::backdrop { background: rgba(0, 0, 0, 0.72); }
+
+.media-lightbox {
+  width: min(100%, 1200px);
+  display: grid;
+  gap: 12px;
+  color: #ffffff;
+}
+
+.media-lightbox__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.media-lightbox__header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.media-lightbox__viewport { min-width: 0; display: grid; place-items: center; }
+.media-pagination--preview { justify-content: center; gap: 24px; }
+.media-pagination--preview span { color: rgba(255, 255, 255, 0.8); }
+.media-pagination--preview .icon-button { color: #ffffff; background: rgba(0, 0, 0, 0.3); border-color: rgba(255, 255, 255, 0.3); }
+
+.result-box--share { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+.qr-button { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; flex-shrink: 0; }
+.qr-button svg { width: 23px; height: 23px; }
+
+.qr-card {
+  position: relative;
+  width: min(100%, 360px);
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  background: var(--panel-solid);
+  padding: 32px 24px 22px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+  text-align: center;
+}
+
+.qr-card h2 { margin: 8px 0; font-size: 22px; }
+.qr-card p { margin: 0; color: var(--muted); font-size: 13px; }
+.qr-code { width: min(100%, 256px); margin: 20px auto; border-radius: 16px; overflow: hidden; background: #ffffff; }
+.qr-code svg { display: block; width: 100%; height: auto; }
+.qr-card code { display: block; font-size: 13px; overflow-wrap: anywhere; line-height: 1.6; }
+.qr-card .qr-card__hint { margin-top: 18px; font-size: 12px; }
+.qr-card .modal-close { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; background: transparent; color: var(--muted); border-color: transparent; font-size: 24px; }
+
+@media (max-width: 430px) {
+  .result-box.result-box--share { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 10px; }
+  .result-box--share .icon-button:not(.qr-button) { padding: 0 12px; white-space: nowrap; }
+  .result-box--share code { font-size: 12px; }
+  .modal { padding: 14px; }
 }
 
 .image-lightbox__image {
   display: block;
-  max-width: min(calc(100vw - 36px), 1200px);
-  max-height: calc(100dvh - 36px);
+  max-width: 100%;
+  max-height: calc(100dvh - 180px);
   border-radius: 12px;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
   cursor: default;
   object-fit: contain;
 }
 
-.image-lightbox__close {
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 121;
+.modal-close {
   display: grid;
   width: 42px;
   height: 42px;
@@ -1303,12 +1359,13 @@ textarea {
   font-size: 26px;
   line-height: 1;
   padding: 0 0 3px;
+  flex-shrink: 0;
   transition:
     background 160ms ease,
     transform 160ms ease;
 }
 
-.image-lightbox__close:hover {
+.modal-close:hover {
   background: rgba(255, 255, 255, 0.16);
   transform: scale(1.04);
 }
