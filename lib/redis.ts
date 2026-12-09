@@ -105,7 +105,7 @@ export function getRedis() {
 }
 
 export function secretKey(code: string) {
-  return `yuehou:secret:${code}`;
+  return `yuehou:secret:${code.toLowerCase()}`;
 }
 
 export function missKey(ipHash: string) {

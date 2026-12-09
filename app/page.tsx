@@ -9,6 +9,7 @@ import { Shell } from "@/components/Shell";
 import { encryptWithPassword } from "@/lib/client-crypto";
 import { packSecretContent, SecretImage, SecretVideo } from "@/lib/secret-content";
 import { siteName } from "@/lib/site";
+import { CODE_PATTERN } from "@/lib/types";
 import { estimateSecretRequestBytes, formatFileSize, MediaStorage, UploadLimits } from "@/lib/upload-limits";
 
 type ExpiryValue = "300" | "custom" | "never";
@@ -94,7 +95,8 @@ function getRecentQuotes() {
   if (typeof window === "undefined") return [];
 
   try {
-    return JSON.parse(localStorage.getItem("recent-quotes") || "[]") as string[];
+    const recent: unknown = JSON.parse(localStorage.getItem("recent-quotes") || "[]");
+    return Array.isArray(recent) ? recent.filter((item): item is string => typeof item === "string") : [];
   } catch {
     return [];
   }
@@ -104,7 +106,11 @@ function rememberQuote(quote: string) {
   const text = getQuoteText(quote);
   const nextRecent = [text, ...getRecentQuotes().filter((item) => item !== text)].slice(0, 8);
 
-  localStorage.setItem("recent-quotes", JSON.stringify(nextRecent));
+  try {
+    localStorage.setItem("recent-quotes", JSON.stringify(nextRecent));
+  } catch {
+    // The quote still works when browser storage is unavailable.
+  }
 }
 
 function readFileAsDataUrl(file: Blob) {
@@ -267,7 +273,6 @@ export default function HomePage() {
   const [quickAccessError, setQuickAccessError] = useState("");
   const secretRef = useRef<HTMLTextAreaElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const loadedQuoteSourceRef = useRef<QuoteSource | null>(null);
   const mediaBusyRef = useRef(false);
 
   const expiresIn = useMemo(() => {
@@ -282,7 +287,10 @@ export default function HomePage() {
     content: secret.trim().length > 0 || photos.length > 0 || videos.length > 0,
     password: password.trim().length > 0,
   };
-  const contentBytes = estimateSecretRequestBytes(packSecretContent({ images: photos, text: secret, videos }), password.trim().length > 0);
+  const contentBytes = useMemo(
+    () => estimateSecretRequestBytes(packSecretContent({ images: photos, text: secret, videos }), completion.password),
+    [photos, secret, videos, completion.password],
+  );
   const contentTooLarge = Boolean(uploadLimits && contentBytes > uploadLimits.maxSecretRequestBytes);
 
   async function refreshStorage() {
@@ -313,18 +321,13 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!settingsReady) return;
-    if (loadedQuoteSourceRef.current === quoteSource) return;
-    loadedQuoteSourceRef.current = quoteSource;
-
-    const controller = new AbortController();
 
     if (quoteSource === "default") {
-      const fallback = getFallbackQuote();
-
-      setDailyQuote(fallback);
-      return () => controller.abort();
+      setDailyQuote(getFallbackQuote());
+      return;
     }
 
+    const controller = new AbortController();
     const fallback = getFallbackQuote(false);
 
     fetch(`/api/quote?source=${quoteSource}&t=${Date.now()}`, {
@@ -332,20 +335,12 @@ export default function HomePage() {
       signal: controller.signal,
     })
       .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
       .then((data: { ok?: boolean; quote?: string | null } | null) => {
-        const quote = data?.quote?.trim();
-
-        if (quote) {
-          setDailyQuote(quote);
-          rememberQuote(quote);
-        } else {
-          setDailyQuote(fallback);
-          rememberQuote(fallback);
-        }
-      })
-      .catch(() => {
-        setDailyQuote(fallback);
-        rememberQuote(fallback);
+        if (controller.signal.aborted) return;
+        const quote = data?.quote?.trim() || fallback;
+        setDailyQuote(quote);
+        rememberQuote(quote);
       });
 
     return () => controller.abort();
@@ -383,15 +378,15 @@ export default function HomePage() {
   }
 
   function visitQuickCode() {
-    const code = quickCode.trim().replace(/^\/+|\/+$/g, "");
+    const code = quickCode.trim().replace(/^\/+|\/+$/g, "").toLowerCase();
 
-    if (!code || !/^[a-zA-Z0-9_-]+$/.test(code)) {
-      setQuickAccessError("请输入有效的访问后缀");
+    if (!CODE_PATTERN.test(code)) {
+      setQuickAccessError("请输入 4 位字母或数字短码");
       return;
     }
 
     setQuickAccessError("");
-    window.location.assign(`${window.location.origin}/${encodeURIComponent(code)}`);
+    window.location.assign(`/${code}`);
   }
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
@@ -452,10 +447,11 @@ export default function HomePage() {
         return;
       }
 
-      setResultUrl(data.url);
+      const shareUrl = new URL(data.path, window.location.origin).href;
+      setResultUrl(shareUrl);
       setStatus("");
       try {
-        await navigator.clipboard.writeText(data.url);
+        await navigator.clipboard.writeText(shareUrl);
         setCopied(true);
         setShowAutoCopyToast(true);
         window.setTimeout(() => setShowAutoCopyToast(false), 2200);

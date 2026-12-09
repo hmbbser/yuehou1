@@ -16,25 +16,30 @@ type ConsumeResponse =
 
 export function SecretReader({ meta }: { meta: PublicSecretMeta }) {
   const [password, setPassword] = useState("");
-  const [secret, setSecret] = useState<SecretContent>({ images: [], text: "", videos: [] });
+  const [secret, setSecret] = useState<SecretContent | null>(null);
+  const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [destroyed, setDestroyed] = useState(false);
+
   const [copied, setCopied] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const secretTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const destroyed = secret !== null;
 
   useEffect(() => {
     const textarea = secretTextareaRef.current;
 
-    if (!textarea) return;
+    if (!textarea || CSS.supports("field-sizing", "content")) return;
 
+    const scrollTop = textarea.scrollTop;
     textarea.style.height = "auto";
-    textarea.style.height = `${textarea.scrollHeight}px`;
-  }, [secret.text]);
+    textarea.style.height = `${textarea.scrollHeight + textarea.offsetHeight - textarea.clientHeight}px`;
+    textarea.scrollTop = scrollTop;
+  }, [text]);
 
   async function consume(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
+    if (isLoading || destroyed) return;
     setStatus("");
     setCopied(false);
 
@@ -60,17 +65,18 @@ export function SecretReader({ meta }: { meta: PublicSecretMeta }) {
         return;
       }
 
-      let text = "";
+      let content = "";
 
       try {
-        text =
+        content =
           data.record.mode === "plain" ? data.record.secret : await decryptWithPassword(data.record.encrypted, password);
       } catch {
-        text = "内容已销毁，但本机解密失败。请确认密码是否完整，或浏览器是否支持 Web Crypto。";
+        content = "内容已销毁，但本机解密失败。请确认密码是否完整，或浏览器是否支持 Web Crypto。";
       }
 
-      setSecret(unpackSecretContent(text));
-      setDestroyed(true);
+      const revealed = unpackSecretContent(content);
+      setSecret(revealed);
+      setText(revealed.text);
       setStatus("");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "读取失败，请稍后再试。");
@@ -80,9 +86,17 @@ export function SecretReader({ meta }: { meta: PublicSecretMeta }) {
   }
 
   async function copySecret() {
-    await navigator.clipboard.writeText(secret.text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("");
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+      secretTextareaRef.current?.focus({ preventScroll: true });
+      secretTextareaRef.current?.select();
+      setStatus("无法自动复制，已选中内容，请手动复制。");
+    }
   }
 
   return (
@@ -141,7 +155,7 @@ export function SecretReader({ meta }: { meta: PublicSecretMeta }) {
         </label>
       ) : null}
 
-      {secret.text || secret.images.length > 0 || secret.videos.length > 0 ? (
+      {secret && (secret.text || secret.images.length > 0 || secret.videos.length > 0) ? (
         <div className="secret-output">
           <MediaList images={secret.images} videos={secret.videos} />
           {secret.text ? (
@@ -151,13 +165,17 @@ export function SecretReader({ meta }: { meta: PublicSecretMeta }) {
                 <textarea
                   autoComplete="off"
                   className="secret-output-textarea"
-                  onChange={(event) => setSecret((value) => ({ ...value, text: event.target.value }))}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    setCopied(false);
+                    setStatus("");
+                  }}
                   ref={secretTextareaRef}
                   spellCheck={false}
-                  value={secret.text}
+                  value={text}
                 />
               </label>
-              <button className="icon-button" onClick={copySecret} type="button">
+              <button className="icon-button" disabled={!text} onClick={copySecret} type="button">
                 {copied ? "已复制" : "复制内容"}
               </button>
             </>
@@ -165,7 +183,7 @@ export function SecretReader({ meta }: { meta: PublicSecretMeta }) {
         </div>
       ) : null}
 
-      {status ? <p className="status-text">{status}</p> : null}
+      {status ? <p className="status-text" role="status">{status}</p> : null}
 
       {!destroyed ? (
         <div className="action-stack">

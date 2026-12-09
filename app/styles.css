@@ -1201,11 +1201,11 @@ textarea {
   width: min(92vw, 760px);
 }
 
-.secret-output-textarea {
-  min-height: 150px;
-  max-height: none;
-  resize: vertical;
-  overflow: hidden;
+.field .secret-output-textarea {
+  field-sizing: content;
+  max-height: 360px;
+  max-height: min(360px, 60dvh);
+  overflow-y: auto;
 }
 
 .secret-image-grid {

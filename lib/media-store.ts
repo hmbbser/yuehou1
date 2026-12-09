@@ -190,7 +190,11 @@ export async function getMediaStorage() {
 
 export async function deleteMediaUpload(id: string, token: string) {
   return withStorageLock(async () => {
-    const manifest = await readManifest(id);
+    const manifest = await readManifest(id).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    if (!manifest) return;
     if (manifest.tokenHash !== hashToken(token)) throw new Error("上传凭证无效。");
     await removeMediaFiles(id);
   });

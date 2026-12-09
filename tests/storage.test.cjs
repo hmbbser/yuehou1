@@ -44,6 +44,7 @@ test("storage reservations, concurrent uploads, cleanup and media integrity", as
     await media.openMedia(created.id, created.token);
     await media.deleteMediaUpload(created.id, created.token);
     assert.equal((await media.getMediaStorage()).availableBytes, 10000, "removal must release all storage");
+    await media.deleteMediaUpload(created.id, created.token);
     await assert.rejects(upload(1.5), /30 GB/);
     await assert.rejects(upload(10001), StorageFullError);
     process.env.MEDIA_STORAGE_RESERVE_BYTES = String(Number.MAX_SAFE_INTEGER);
@@ -61,6 +62,7 @@ test("storage reservations, concurrent uploads, cleanup and media integrity", as
     expiredManifest.expiresAt = Date.now() - 1;
     await fs.writeFile(expiredManifestPath, JSON.stringify(expiredManifest));
     await assert.rejects(media.completeMediaUpload(expired.id, expired.token), /过期/);
+    await media.deleteMediaUpload(expired.id, expired.token);
     assert.equal((await media.getMediaStorage()).availableBytes, 10000);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
